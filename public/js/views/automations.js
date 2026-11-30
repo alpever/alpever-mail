@@ -548,6 +548,11 @@ function renderAutoModalAnalytics(analytics) {
         <div style="font-size: 18px; font-weight: 800; color: #1e40af; margin-top: 2px;">${sent.toLocaleString()}</div>
         <div style="font-size: 10px; color: #2563eb; font-weight: 600;">${deliveryRate}% sent</div>
       </div>
+      <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #c2410c; font-weight: 600;">Pending to Send</div>
+        <div style="font-size: 18px; font-weight: 800; color: #9a3412; margin-top: 2px;">${pending.toLocaleString()}</div>
+        <div style="font-size: 10px; color: #ea580c; font-weight: 600;">${total > 0 ? ((pending/total)*100).toFixed(1) : 0}% left in queue</div>
+      </div>
       <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px;">
         <div style="font-size: 11px; color: #047857; font-weight: 600;">Opened / Seen</div>
         <div style="font-size: 18px; font-weight: 800; color: #065f46; margin-top: 2px;">${opened.toLocaleString()}</div>

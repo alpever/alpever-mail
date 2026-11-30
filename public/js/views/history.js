@@ -122,7 +122,7 @@ async function loadCampaignLogsTable() {
 
     // Render detailed real-time analytics KPI cards
     if (data.analytics) {
-      renderHistoryAnalytics(data.analytics);
+      renderHistoryAnalytics(data.analytics, isAuto);
     }
 
     if (!logs.length) {
@@ -193,7 +193,7 @@ async function loadCampaignLogsTable() {
   }
 }
 
-function renderHistoryAnalytics(analytics) {
+function renderHistoryAnalytics(analytics, isAuto = false) {
   const container = document.getElementById('history-analytics-container');
   if (!container) return;
   if (!analytics) {
@@ -206,7 +206,7 @@ function renderHistoryAnalytics(analytics) {
   const opened = Number(analytics.opened || 0);
   const unopened = Number(analytics.unopened || 0);
   const failed = Number(analytics.failed || 0);
-  const pending = Number(analytics.pending || 0);
+  const pending = Number(analytics.pending !== undefined ? analytics.pending : Math.max(0, total - (sent + failed)));
   const totalOpens = Number(analytics.totalOpens || 0);
   const openRate = analytics.openRate || 0;
   const deliveryRate = analytics.deliveryRate || 0;
@@ -241,6 +241,22 @@ function renderHistoryAnalytics(analytics) {
           ${deliveryRate}% dispatched
         </div>
       </div>
+
+      ${isAuto ? `
+      <!-- Pending to Send (Only for Scheduled Automations) -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #f97316; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #ea580c;">Pending to Send</span>
+          <span style="font-size: 16px;">⏳</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: #9a3412; line-height: 1.2;">
+          ${pending.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: #ea580c; font-weight: 600; margin-top: 4px;">
+          ${total > 0 ? ((pending / total) * 100).toFixed(1) : 0}% remaining queue
+        </div>
+      </div>
+      ` : ''}
 
       <!-- Opened / Seen -->
       <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #10b981; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
