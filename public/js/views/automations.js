@@ -125,6 +125,7 @@ async function loadAutomationsList() {
               <div><strong>Audience:</strong> ${escapeHtml(a.list_name || 'Audience List')} (${Number(a.total_count || 0).toLocaleString()} contacts)</div>
               <div><strong>Template:</strong> ${escapeHtml(a.template_name || 'Template')}</div>
               <div><strong>Sender:</strong> ${escapeHtml(a.from_name)} &lt;${escapeHtml(a.from_email)}&gt;</div>
+              ${a.reply_to ? `<div><strong>Reply-To:</strong> ${escapeHtml(a.reply_to)}</div>` : ''}
             </div>
 
             <!-- Progress Bar -->
@@ -259,6 +260,8 @@ async function openCreateAutomationModal() {
 
     if (fromNameInput) fromNameInput.value = settings.fromName || 'Alpever AI';
     if (fromEmailInput) fromEmailInput.value = settings.fromEmail || 'onboarding@resend.dev';
+    const replyToInput = document.getElementById('auto-create-reply-to');
+    if (replyToInput) replyToInput.value = settings.replyTo || '';
 
     openModal('modal-create-automation');
   } catch (err) {
@@ -272,6 +275,7 @@ async function submitCreateAutomation() {
   const list_id = document.getElementById('auto-create-list')?.value;
   const from_name = document.getElementById('auto-create-from-name')?.value?.trim();
   const from_email = document.getElementById('auto-create-from-email')?.value?.trim();
+  const reply_to = document.getElementById('auto-create-reply-to')?.value?.trim() || null;
   const daily_limit = parseInt(document.getElementById('auto-create-limit')?.value || '10', 10);
   const send_time = document.getElementById('auto-create-time')?.value || '10:00';
 
@@ -297,6 +301,7 @@ async function submitCreateAutomation() {
       list_id,
       from_name,
       from_email,
+      reply_to,
       daily_limit,
       send_time
     });
@@ -323,6 +328,8 @@ async function openEditAutomationModal(id) {
     document.getElementById('auto-edit-limit').value = auto.daily_limit || 10;
     document.getElementById('auto-edit-time').value = auto.send_time || '10:00';
     document.getElementById('auto-edit-from-name').value = auto.from_name || '';
+    const editReplyToInput = document.getElementById('auto-edit-reply-to');
+    if (editReplyToInput) editReplyToInput.value = auto.reply_to || '';
 
     openModal('modal-edit-automation');
   } catch (err) {
@@ -336,6 +343,7 @@ async function submitEditAutomation() {
   const daily_limit = parseInt(document.getElementById('auto-edit-limit')?.value || '10', 10);
   const send_time = document.getElementById('auto-edit-time')?.value || '10:00';
   const from_name = document.getElementById('auto-edit-from-name')?.value?.trim();
+  const reply_to = document.getElementById('auto-edit-reply-to')?.value?.trim() || null;
 
   if (!id) return;
 
@@ -344,7 +352,8 @@ async function submitEditAutomation() {
       name,
       daily_limit,
       send_time,
-      from_name
+      from_name,
+      reply_to
     });
 
     showToast('Automation settings updated successfully!', 'success');

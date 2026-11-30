@@ -162,6 +162,10 @@ function handleLogout() {
   localStorage.removeItem('alpever_auth_user');
   sessionStorage.removeItem('alpever_auth_token');
   sessionStorage.removeItem('alpever_auth_user');
+  const emailInput = document.getElementById('login-email');
+  const passwordInput = document.getElementById('login-password');
+  if (emailInput) emailInput.value = '';
+  if (passwordInput) passwordInput.value = '';
   checkAuthStatus();
 }
 
