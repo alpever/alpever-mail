@@ -416,6 +416,11 @@ async function viewAutomationLogs(id, page = 1) {
       summary.textContent = `Total Recipient Logs: ${Number(data.total || 0).toLocaleString()}`;
     }
 
+    const analyticsBar = document.getElementById('auto-logs-analytics-bar');
+    if (analyticsBar && data.analytics) {
+      analyticsBar.innerHTML = renderAutoModalAnalytics(data.analytics);
+    }
+
     if (!logs.length) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">No logs match this filter.</td></tr>`;
       if (pagination) pagination.innerHTML = '';
@@ -517,6 +522,54 @@ function goToAutoLogsPage(page) {
   if (currentViewingAutoId) {
     viewAutomationLogs(currentViewingAutoId, page);
   }
+}
+
+function renderAutoModalAnalytics(analytics) {
+  if (!analytics) return '';
+  const total = Number(analytics.total || 0);
+  const sent = Number(analytics.sent || 0);
+  const opened = Number(analytics.opened || 0);
+  const unopened = Number(analytics.unopened || 0);
+  const failed = Number(analytics.failed || 0);
+  const pending = Number(analytics.pending || 0);
+  const totalOpens = Number(analytics.totalOpens || 0);
+  const openRate = analytics.openRate || 0;
+  const deliveryRate = analytics.deliveryRate || 0;
+
+  return `
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
+      <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Total Audience</div>
+        <div style="font-size: 18px; font-weight: 800; color: var(--text-main); margin-top: 2px;">${total.toLocaleString()}</div>
+        <div style="font-size: 10px; color: var(--text-dim);">${pending.toLocaleString()} queued</div>
+      </div>
+      <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #1d4ed8; font-weight: 600;">Dispatched</div>
+        <div style="font-size: 18px; font-weight: 800; color: #1e40af; margin-top: 2px;">${sent.toLocaleString()}</div>
+        <div style="font-size: 10px; color: #2563eb; font-weight: 600;">${deliveryRate}% sent</div>
+      </div>
+      <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #047857; font-weight: 600;">Opened / Seen</div>
+        <div style="font-size: 18px; font-weight: 800; color: #065f46; margin-top: 2px;">${opened.toLocaleString()}</div>
+        <div style="font-size: 10px; color: #059669; font-weight: 700;">${openRate}% Open Rate</div>
+      </div>
+      <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #6d28d9; font-weight: 600;">Total Reads</div>
+        <div style="font-size: 18px; font-weight: 800; color: #5b21b6; margin-top: 2px;">${totalOpens.toLocaleString()}</div>
+        <div style="font-size: 10px; color: #7c3aed;">${opened > 0 ? (totalOpens / opened).toFixed(1) : 0} avg/reader</div>
+      </div>
+      <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #475569; font-weight: 600;">Unopened</div>
+        <div style="font-size: 18px; font-weight: 800; color: #334155; margin-top: 2px;">${unopened.toLocaleString()}</div>
+        <div style="font-size: 10px; color: var(--text-dim);">Sent but unread</div>
+      </div>
+      <div style="background: ${failed > 0 ? '#fef2f2' : '#f8fafc'}; border: 1px solid ${failed > 0 ? '#fecaca' : 'var(--border-subtle)'}; border-radius: 8px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: ${failed > 0 ? '#b91c1c' : 'var(--text-muted)'}; font-weight: 600;">Failed</div>
+        <div style="font-size: 18px; font-weight: 800; color: ${failed > 0 ? '#991b1b' : 'var(--text-main)'}; margin-top: 2px;">${failed.toLocaleString()}</div>
+        <div style="font-size: 10px; color: ${failed > 0 ? '#dc2626' : 'var(--text-dim)'};">${failed === 0 ? '0 errors' : `${failed} issues`}</div>
+      </div>
+    </div>
+  `;
 }
 
 window.loadAutomationsView = loadAutomationsView;

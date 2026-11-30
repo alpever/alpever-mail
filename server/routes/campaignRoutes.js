@@ -446,12 +446,47 @@ router.get('/:id/logs', async (req, res) => {
     dataQuery += ' ORDER BY id ASC LIMIT ? OFFSET ?';
     const [logs] = await pool.query(dataQuery, [...params, limit, offset]);
 
+    // Aggregate real-time analytics for this campaign
+    const [analyticsRows] = await pool.query(`
+      SELECT 
+        COUNT(*) as total_count,
+        COUNT(CASE WHEN status = 'sent' THEN 1 END) as sent_count,
+        COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed_count,
+        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+        COUNT(CASE WHEN opened_at IS NOT NULL THEN 1 END) as opened_count,
+        COALESCE(SUM(open_count), 0) as total_opens
+      FROM campaign_logs
+      WHERE campaign_id = ?
+    `, [campaignId]);
+
+    const stats = analyticsRows[0] || {};
+    const totalCount = Number(stats.total_count || 0);
+    const sentCount = Number(stats.sent_count || 0);
+    const openedCount = Number(stats.opened_count || 0);
+    const failedCount = Number(stats.failed_count || 0);
+    const pendingCount = Number(stats.pending_count || 0);
+    const totalOpens = Number(stats.total_opens || 0);
+    const unopenedCount = Math.max(0, sentCount - openedCount);
+    const openRate = sentCount > 0 ? Math.round((openedCount / sentCount) * 1000) / 10 : 0;
+    const deliveryRate = totalCount > 0 ? Math.round((sentCount / totalCount) * 1000) / 10 : 0;
+
     res.json({
       campaignId,
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+      analytics: {
+        total: totalCount,
+        sent: sentCount,
+        opened: openedCount,
+        unopened: unopenedCount,
+        failed: failedCount,
+        pending: pendingCount,
+        totalOpens,
+        openRate,
+        deliveryRate
+      },
       logs
     });
   } catch (err) {

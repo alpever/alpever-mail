@@ -96,9 +96,11 @@ function filterLogsByStatus(status) {
 async function loadCampaignLogsTable() {
   const tbody = document.getElementById('history-logs-tbody');
   const pagination = document.getElementById('history-logs-pagination');
+  const analyticsContainer = document.getElementById('history-analytics-container');
   if (!tbody) return;
 
   if (!selectedCampaignForLogs) {
+    if (analyticsContainer) analyticsContainer.innerHTML = '';
     tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">Select a campaign or automation to view delivery audit logs.</td></tr>`;
     return;
   }
@@ -117,6 +119,11 @@ async function loadCampaignLogsTable() {
 
     const data = await api.get(url);
     const logs = data.logs || [];
+
+    // Render detailed real-time analytics KPI cards
+    if (data.analytics) {
+      renderHistoryAnalytics(data.analytics);
+    }
 
     if (!logs.length) {
       tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">No logs match the current filter.</td></tr>`;
@@ -184,6 +191,114 @@ async function loadCampaignLogsTable() {
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="7" style="color: var(--color-danger); padding: 20px;">Error: ${escapeHtml(err.message)}</td></tr>`;
   }
+}
+
+function renderHistoryAnalytics(analytics) {
+  const container = document.getElementById('history-analytics-container');
+  if (!container) return;
+  if (!analytics) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const total = Number(analytics.total || 0);
+  const sent = Number(analytics.sent || 0);
+  const opened = Number(analytics.opened || 0);
+  const unopened = Number(analytics.unopened || 0);
+  const failed = Number(analytics.failed || 0);
+  const pending = Number(analytics.pending || 0);
+  const totalOpens = Number(analytics.totalOpens || 0);
+  const openRate = analytics.openRate || 0;
+  const deliveryRate = analytics.deliveryRate || 0;
+  const avgPerReader = opened > 0 ? (totalOpens / opened).toFixed(1) : '0';
+
+  container.innerHTML = `
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+      <!-- Total Audience -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);">Total Audience</span>
+          <span style="font-size: 16px;">👥</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: var(--text-main); line-height: 1.2;">
+          ${total.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">
+          ${pending.toLocaleString()} in queue
+        </div>
+      </div>
+
+      <!-- Total Sent / Dispatched -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #3b82f6; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #2563eb;">Total Sent</span>
+          <span style="font-size: 16px;">📤</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: #1e3a8a; line-height: 1.2;">
+          ${sent.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: #2563eb; font-weight: 600; margin-top: 4px;">
+          ${deliveryRate}% dispatched
+        </div>
+      </div>
+
+      <!-- Opened / Seen -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #10b981; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #059669;">Opened / Seen</span>
+          <span style="font-size: 16px;">👁️</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: #065f46; line-height: 1.2;">
+          ${opened.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: #059669; font-weight: 700; margin-top: 4px;">
+          ${openRate}% Open Rate
+        </div>
+      </div>
+
+      <!-- Total Opens / Reads -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #8b5cf6; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed;">Total Reads</span>
+          <span style="font-size: 16px;">🔄</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: #5b21b6; line-height: 1.2;">
+          ${totalOpens.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: #7c3aed; font-weight: 600; margin-top: 4px;">
+          ${avgPerReader} avg reads/reader
+        </div>
+      </div>
+
+      <!-- Unopened -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid #94a3b8; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">Unopened</span>
+          <span style="font-size: 16px;">📩</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: #334155; line-height: 1.2;">
+          ${unopened.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">
+          Sent but unread
+        </div>
+      </div>
+
+      <!-- Bounced / Failed -->
+      <div style="background: #ffffff; border: 1px solid var(--border-subtle); border-left: 3px solid ${failed > 0 ? '#ef4444' : '#cbd5e1'}; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: ${failed > 0 ? '#dc2626' : '#64748b'};">Failed / Bounces</span>
+          <span style="font-size: 16px;">⚠️</span>
+        </div>
+        <div style="font-size: 22px; font-weight: 800; color: ${failed > 0 ? '#991b1b' : '#64748b'}; line-height: 1.2;">
+          ${failed.toLocaleString()}
+        </div>
+        <div style="font-size: 11px; color: ${failed > 0 ? '#dc2626' : 'var(--text-dim)'}; margin-top: 4px;">
+          ${failed === 0 ? '0 delivery errors' : `${failed} delivery issues`}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function changeLogsPage(page) {
