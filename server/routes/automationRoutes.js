@@ -326,6 +326,44 @@ router.get('/:id/logs', async (req, res) => {
   }
 });
 
+// GET /api/automations/:id/export - Download automation delivery report as CSV
+router.get('/:id/export', async (req, res) => {
+  const pool = getPool();
+  if (!pool) return res.status(503).json({ error: 'Database not connected' });
+
+  try {
+    const [aRows] = await pool.query('SELECT name FROM automations WHERE id = ?', [req.params.id]);
+    const autoName = aRows.length ? aRows[0].name.replace(/[^a-zA-Z0-9_-]/g, '_') : `automation_${req.params.id}`;
+
+    const [logs] = await pool.query(
+      'SELECT id, email, recipient_name, status, resend_id, error_message, sent_at, opened_at, open_count FROM automation_logs WHERE automation_id = ? ORDER BY id ASC',
+      [req.params.id]
+    );
+
+    const headers = ['Log ID', 'Email', 'Recipient Name', 'Delivery Status', 'Open / Read Status', 'Times Opened', 'First Opened At', 'Resend ID', 'Error Reason', 'Sent Timestamp'];
+    const rows = logs.map(l => [
+      l.id,
+      `"${(l.email || '').replace(/"/g, '""')}"`,
+      `"${(l.recipient_name || '').replace(/"/g, '""')}"`,
+      l.status,
+      l.opened_at ? 'Opened' : 'Unopened',
+      l.open_count || 0,
+      l.opened_at ? new Date(l.opened_at).toISOString() : '',
+      l.resend_id || '',
+      `"${(l.error_message || '').replace(/"/g, '""')}"`,
+      l.sent_at ? new Date(l.sent_at).toISOString() : ''
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="${autoName}_delivery_report.csv"`);
+    res.send(csvContent);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // DELETE /api/automations/:id
 router.delete('/:id', async (req, res) => {
   const pool = getPool();

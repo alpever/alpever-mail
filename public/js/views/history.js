@@ -16,20 +16,58 @@ async function populateCampaignsDropdownForLogs() {
   if (!select) return;
 
   try {
-    const campaigns = await api.get('/campaigns');
-    if (!campaigns.length) {
-      select.innerHTML = '<option value="">No campaigns available</option>';
+    const [campaignsRes, automationsRes] = await Promise.all([
+      api.get('/campaigns').catch(() => []),
+      api.get('/automations').catch(() => [])
+    ]);
+
+    const campaigns = Array.isArray(campaignsRes) ? campaignsRes : (campaignsRes.campaigns || []);
+    const automations = Array.isArray(automationsRes) ? automationsRes : (automationsRes.automations || []);
+
+    if (!campaigns.length && !automations.length) {
+      select.innerHTML = '<option value="">No campaigns or automations available</option>';
       return;
     }
 
-    select.innerHTML = campaigns.map(c => `
-      <option value="${c.id}" ${c.id === selectedCampaignForLogs ? 'selected' : ''}>
-        ${escapeHtml(c.name)} (${c.sent_count || 0} sent • ${c.opened_count || 0} opened) - ${new Date(c.created_at).toLocaleDateString()}
-      </option>
-    `).join('');
+    let html = '';
+    if (campaigns.length) {
+      html += '<optgroup label="Mass Campaigns">';
+      html += campaigns.map(c => {
+        const val = `camp_${c.id}`;
+        const isSel = selectedCampaignForLogs === val || selectedCampaignForLogs === String(c.id) || selectedCampaignForLogs === c.id;
+        return `
+          <option value="${val}" ${isSel ? 'selected' : ''}>
+            ${escapeHtml(c.name)} (${c.sent_count || 0} sent • ${c.opened_count || 0} opened) - ${new Date(c.created_at).toLocaleDateString()}
+          </option>
+        `;
+      }).join('');
+      html += '</optgroup>';
+    }
 
-    if (!selectedCampaignForLogs && campaigns.length) {
-      selectedCampaignForLogs = campaigns[0].id;
+    if (automations.length) {
+      html += '<optgroup label="Scheduled Automations">';
+      html += automations.map(a => {
+        const val = `auto_${a.id}`;
+        const isSel = selectedCampaignForLogs === val;
+        return `
+          <option value="${val}" ${isSel ? 'selected' : ''}>
+            ⚡ [Automation] ${escapeHtml(a.name)} (${a.sent_count || 0} sent • ${a.opened_count || 0} opened) - Daily at ${escapeHtml(a.send_time)}
+          </option>
+        `;
+      }).join('');
+      html += '</optgroup>';
+    }
+
+    select.innerHTML = html;
+
+    if (!selectedCampaignForLogs) {
+      if (campaigns.length) {
+        selectedCampaignForLogs = `camp_${campaigns[0].id}`;
+      } else if (automations.length) {
+        selectedCampaignForLogs = `auto_${automations[0].id}`;
+      }
+    } else if (typeof selectedCampaignForLogs === 'number' || (!String(selectedCampaignForLogs).startsWith('camp_') && !String(selectedCampaignForLogs).startsWith('auto_'))) {
+      selectedCampaignForLogs = `camp_${selectedCampaignForLogs}`;
     }
   } catch (err) {
     console.error('History campaign select load error:', err);
@@ -61,14 +99,20 @@ async function loadCampaignLogsTable() {
   if (!tbody) return;
 
   if (!selectedCampaignForLogs) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">Select a campaign to view delivery audit logs.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">Select a campaign or automation to view delivery audit logs.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 20px;">Loading logs...</td></tr>`;
 
   try {
-    let url = `/campaigns/${selectedCampaignForLogs}/logs?page=${currentLogsPage}&limit=30`;
+    const isAuto = String(selectedCampaignForLogs).startsWith('auto_');
+    const targetId = String(selectedCampaignForLogs).replace(/^(camp_|auto_)/, '');
+
+    let url = isAuto
+      ? `/automations/${targetId}/logs?page=${currentLogsPage}&limit=30`
+      : `/campaigns/${targetId}/logs?page=${currentLogsPage}&limit=30`;
+
     if (currentLogsStatusFilter) url += `&status=${currentLogsStatusFilter}`;
 
     const data = await api.get(url);
@@ -119,7 +163,7 @@ async function loadCampaignLogsTable() {
             ${l.error_message ? `<div style="font-size: 11px; color: var(--color-danger); margin-top: 3px;">${escapeHtml(l.error_message)}</div>` : ''}
           </td>
           <td style="font-size: 12px; color: var(--text-dim);">
-            ${l.sent_at ? new Date(l.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Pending'}
+            ${l.sent_at ? `${new Date(l.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${new Date(l.sent_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : 'Pending'}
           </td>
         </tr>
       `;
@@ -149,14 +193,22 @@ function changeLogsPage(page) {
 
 function exportCampaignLogsCSV() {
   if (!selectedCampaignForLogs) {
-    showToast('Please select a campaign first', 'warning');
+    showToast('Please select a campaign or automation first', 'warning');
     return;
   }
-  window.open(`/api/campaigns/${selectedCampaignForLogs}/export`, '_blank');
+  const isAuto = String(selectedCampaignForLogs).startsWith('auto_');
+  const targetId = String(selectedCampaignForLogs).replace(/^(camp_|auto_)/, '');
+  const exportUrl = isAuto ? `/api/automations/${targetId}/export` : `/api/campaigns/${targetId}/export`;
+  window.open(exportUrl, '_blank');
 }
 
 function viewCampaignDetails(campaignId) {
-  selectedCampaignForLogs = campaignId;
+  selectedCampaignForLogs = `camp_${campaignId}`;
+  navigateTo('history');
+}
+
+function viewAutomationDetails(autoId) {
+  selectedCampaignForLogs = `auto_${autoId}`;
   navigateTo('history');
 }
 
@@ -166,3 +218,4 @@ window.filterLogsByStatus = filterLogsByStatus;
 window.changeLogsPage = changeLogsPage;
 window.exportCampaignLogsCSV = exportCampaignLogsCSV;
 window.viewCampaignDetails = viewCampaignDetails;
+window.viewAutomationDetails = viewAutomationDetails;

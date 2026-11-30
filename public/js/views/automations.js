@@ -403,7 +403,7 @@ async function viewAutomationLogs(id, page = 1) {
   const pagination = document.getElementById('auto-logs-pagination');
   const summary = document.getElementById('auto-logs-stats-summary');
 
-  tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px;">Loading logs...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 20px;">Loading logs...</td></tr>`;
 
   try {
     let url = `/automations/${id}/logs?page=${page}&limit=20`;
@@ -417,7 +417,7 @@ async function viewAutomationLogs(id, page = 1) {
     }
 
     if (!logs.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-dim); padding: 30px;">No logs match this filter.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 30px;">No logs match this filter.</td></tr>`;
       if (pagination) pagination.innerHTML = '';
       return;
     }
@@ -429,24 +429,39 @@ async function viewAutomationLogs(id, page = 1) {
         pending: 'badge-secondary'
       }[l.status] || 'badge-secondary';
 
-      const openHtml = l.opened_at
-        ? `<span style="color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+      const isOpened = Boolean(l.opened_at);
+      const openHtml = isOpened ? `
+        <div>
+          <div style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(16, 185, 129, 0.12); color: #10b981; font-weight: 600; font-size: 11px;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
               <circle cx="12" cy="12" r="3"></circle>
             </svg>
-            Opened (${l.open_count}x)
-          </span>`
-        : '<span style="color: var(--text-dim);">Unread</span>';
+            Opened (${l.open_count || 1}x)
+          </div>
+          <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">
+            ${new Date(l.opened_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${new Date(l.opened_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+          </div>
+        </div>
+      ` : `
+        <span style="color: var(--text-dim); font-size: 11px; padding: 2px 7px; border-radius: 4px; background: rgba(148, 163, 184, 0.08);">
+          Unopened
+        </span>
+      `;
 
       return `
         <tr>
+          <td>#${l.id}</td>
           <td><strong>${escapeHtml(l.recipient_name || '—')}</strong></td>
           <td><code>${escapeHtml(l.email)}</code></td>
           <td><span class="badge ${badgeClass}">${l.status}</span></td>
           <td>${openHtml}</td>
+          <td>
+            ${l.resend_id ? `<span style="font-family: var(--font-mono); font-size: 11px; color: #a5b4fc;">${escapeHtml(l.resend_id)}</span>` : '<span style="color: var(--text-dim);">—</span>'}
+            ${l.error_message ? `<div style="font-size: 11px; color: var(--color-danger); margin-top: 3px;">${escapeHtml(l.error_message)}</div>` : ''}
+          </td>
           <td style="font-size: 12px; color: var(--text-dim);">
-            ${l.sent_at ? new Date(l.sent_at).toLocaleString() : 'Pending in queue'}
+            ${l.sent_at ? `${new Date(l.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • ${new Date(l.sent_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : 'Pending in queue'}
           </td>
         </tr>
       `;
@@ -464,7 +479,24 @@ async function viewAutomationLogs(id, page = 1) {
       });
     }
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="5" style="color: var(--color-danger); padding: 20px;">Error: ${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="color: var(--color-danger); padding: 20px;">Error: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+function exportAutomationLogsCSV() {
+  if (!currentViewingAutoId) {
+    showToast('Please select an automation first', 'warning');
+    return;
+  }
+  window.open(`/api/automations/${currentViewingAutoId}/export`, '_blank');
+}
+
+function viewAutomationInHistory(autoId) {
+  closeModal('modal-automation-logs');
+  if (window.viewAutomationDetails) {
+    window.viewAutomationDetails(autoId);
+  } else {
+    if (window.navigateTo) window.navigateTo('history');
   }
 }
 
@@ -502,3 +534,5 @@ window.deleteAutomation = deleteAutomation;
 window.viewAutomationLogs = viewAutomationLogs;
 window.filterAutoLogs = filterAutoLogs;
 window.goToAutoLogsPage = goToAutoLogsPage;
+window.exportAutomationLogsCSV = exportAutomationLogsCSV;
+window.viewAutomationInHistory = viewAutomationInHistory;
