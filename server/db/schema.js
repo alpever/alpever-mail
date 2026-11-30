@@ -149,6 +149,18 @@ async function runMigrations(pool) {
       INDEX idx_al_opened (opened_at),
       INDEX idx_al_sent_at (sent_at),
       CONSTRAINT fk_al_auto FOREIGN KEY (automation_id) REFERENCES automations(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`,
+
+    // 9. Users / Authentication Table
+    `CREATE TABLE IF NOT EXISTS users (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL,
+      salt VARCHAR(100) NOT NULL,
+      name VARCHAR(255) DEFAULT 'Alpever Admin',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_users_email (email)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`
   ];
 
@@ -186,6 +198,23 @@ async function runMigrations(pool) {
 
   // Seed default templates if none exist
   await seedDefaultTemplates(pool);
+
+  // Seed default admin user in DB if none exists
+  await seedDefaultAdmin(pool);
+}
+
+async function seedDefaultAdmin(pool) {
+  const crypto = require('crypto');
+  const [rows] = await pool.query('SELECT id FROM users WHERE email = ?', ['admin@alpever.com']);
+  if (rows.length === 0) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync('admin@123', salt, 10000, 64, 'sha512').toString('hex');
+    await pool.query(
+      'INSERT INTO users (email, password_hash, salt, name) VALUES (?, ?, ?, ?)',
+      ['admin@alpever.com', hash, salt, 'Alpever Admin']
+    );
+    console.log('✅ [Auth DB] Default admin user securely seeded in database: admin@alpever.com');
+  }
 }
 
 async function seedDefaultTemplates(pool) {

@@ -26,6 +26,45 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(express.static(path.join(__dirname, '../public')));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
+// Database-backed Secure Authentication
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  const pool = getPool();
+  if (!pool) {
+    return res.status(503).json({ error: 'Database not connected' });
+  }
+
+  try {
+    const crypto = require('crypto');
+    const [users] = await pool.query('SELECT * FROM users WHERE email = ?', [email.trim().toLowerCase()]);
+    
+    if (!users.length) {
+      return res.status(401).json({ error: 'Invalid email or password. Please try again.' });
+    }
+
+    const user = users[0];
+    const computedHash = crypto.pbkdf2Sync(password, user.salt, 10000, 64, 'sha512').toString('hex');
+
+    if (computedHash !== user.password_hash) {
+      return res.status(401).json({ error: 'Invalid email or password. Please try again.' });
+    }
+
+    const token = 'alpever_auth_' + crypto.randomBytes(32).toString('hex');
+
+    res.json({
+      success: true,
+      user: { id: user.id, email: user.email, name: user.name },
+      token
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Global API status / stats endpoint
 app.get('/api/stats', async (req, res) => {
   const pool = getPool();
